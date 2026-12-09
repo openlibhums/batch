@@ -1,0 +1,94 @@
+{% extends "admin/core/base.html" %}
+{% load static %}
+
+{% block title %}Export articles{% endblock title %}
+{% block title-section %}Export articles{% endblock %}
+
+{% block breadcrumbs %}
+    {{ block.super }}
+    {% include "batch/breadcrumb.html" %}
+    <li>Export</li>
+{% endblock %}
+
+{% block css %}{{ block.super }}{% include "batch/styles.html" %}{% endblock %}
+
+{% block body %}
+<div class="batch">
+    <div class="box">
+        <div class="title-area"><h2>Export articles</h2></div>
+        <div class="content">
+            <div class="row expanded">
+                <div class="large-6 columns">
+                    <form method="POST" class="export-form" data-once novalidate>
+                        {% csrf_token %}
+                        {% if form.non_field_errors %}<div class="callout alert" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+                        <fieldset class="field-group"{% if form.scope.errors %} aria-describedby="id_scope_error"{% endif %}>
+                            <legend>{{ form.scope.label }}</legend>
+                            {% for radio in form.scope %}
+                            <div class="choice">{{ radio.tag }} <label for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label></div>
+                            {% endfor %}
+                            {% if form.scope.errors %}<p class="form-error is-visible" id="id_scope_error" role="alert">{{ form.scope.errors|join:" " }}</p>{% endif %}
+                        </fieldset>
+                        <div class="field-group">
+                            <label for="{{ form.stage.id_for_label }}">{{ form.stage.label }}</label>
+                            {{ form.stage }}
+                            <p class="help-text" id="id_stage_help">{{ form.stage.help_text }}</p>
+                        </div>
+                        {% for field in form %}{% if field.name == "issue" or field.name == "ids" %}
+                        <div class="field-group dependent" data-scope="{{ field.name }}">
+                            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            {{ field }}
+                            {% if field.help_text %}<p class="help-text" id="{{ field.auto_id }}_help">{{ field.help_text }}</p>{% endif %}
+                            {% if field.errors %}<p class="form-error is-visible" id="id_{{ field.name }}_error" role="alert">{{ field.errors|join:" " }}</p>{% endif %}
+                        </div>
+                        {% endif %}{% endfor %}
+                        <fieldset class="field-group" aria-describedby="format-help">
+                            <legend>{{ form.format.label }}</legend>
+                            {% for radio in form.format %}
+                            <div class="choice">{{ radio.tag }} <label for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label></div>
+                            {% endfor %}
+                            <p class="help-text" id="format-help">{{ form.format.help_text }}</p>
+                        </fieldset>
+                        <div class="field-group">
+                            <div class="choice">{{ form.files }} <label for="{{ form.files.id_for_label }}">{{ form.files.label }}</label></div>
+                            <p class="help-text" id="files-help">{{ form.files.help_text }}</p>
+                        </div>
+                        <div class="actions">
+                            <button class="button" type="submit">Export</button>
+                            <a class="button clear" href="{% url 'batch_index' %}">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+                <div class="large-6 columns">
+                    <p>The export runs in the background. You can leave this page and find it later under Recent jobs.</p>
+                    <p>It uses the same columns as the import, so you can edit it and upload it again to update the articles. In Excel, hover over a column heading to see what goes in it.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock body %}
+
+{% block js %}
+{{ block.super }}
+<script src="{% static 'batch/once.js' %}"></script>
+<script>
+    // Show the Issue and Janeway IDs fields only when their option is chosen.
+    (function () {
+        var form = document.querySelector(".batch form.export-form");
+        if (!form) { return; }
+        function update() {
+            var chosen = form.querySelector("input[name=scope]:checked");
+            form.querySelectorAll(".dependent").forEach(function (box) {
+                // Shown when its option is chosen, or when it has an error.
+                var show = (chosen && chosen.value === box.dataset.scope) || box.querySelector(".form-error");
+                box.hidden = !show;
+            });
+        }
+        form.querySelectorAll("input[name=scope]").forEach(function (radio) {
+            radio.addEventListener("change", update);
+        });
+        update();
+    })();
+</script>
+{% endblock js %}

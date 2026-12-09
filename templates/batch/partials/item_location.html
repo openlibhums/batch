@@ -1,0 +1,1 @@
+{% if entry.file %}{{ entry.file }}, row {{ entry.file_row }}{% if entry.column %}, {{ entry.column }}{% endif %}{% elif entry.row and item.rows.Articles|length > 1 %}Row {{ entry.row }}{% if entry.column %}, {{ entry.column }}{% endif %}{% elif entry.column %}{{ entry.column }}{% elif entry.row %}This row{% else %}This article{% endif %}

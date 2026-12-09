@@ -1,0 +1,221 @@
+{% extends "admin/core/base.html" %}
+{% load static %}
+
+{% block title %}{{ job.label }} #{{ job.pk }}{% endblock title %}
+{% block title-section %}{% if job.is_import %}{{ job.original_filename }}{% else %}{{ job.label }} #{{ job.pk }}{% endif %}{% endblock %}
+{% block title-sub %}{% if job.is_import %}Uploaded{% else %}Started{% endif %} by {{ job.created_by.full_name|default:"someone" }}, {{ job.created|date:"j M Y, H:i" }}{% endblock %}
+
+{% block breadcrumbs %}
+    {{ block.super }}
+    {% include "batch/breadcrumb.html" %}
+    <li>{{ job.label }} #{{ job.pk }}</li>
+{% endblock %}
+
+{% block css %}{{ block.super }}{% include "batch/styles.html" %}{% endblock %}
+
+{% block body %}
+<div class="batch">
+    {% if job.message %}
+    <div class="callout {% if job.state == 'failed' %}alert{% else %}warning{% endif %}">
+        <p>{{ job.message }}</p>
+    </div>
+    {% endif %}
+
+    {% if job.is_active %}
+    <div class="box">
+        <div class="title-area"><h2>Progress</h2></div>
+        <div class="content">
+            {% include "batch/partials/status.html" %}
+            {# Stays in the page while the panel above is replaced, so screen readers announce changes. #}
+            <p id="batch-status-live" class="show-for-sr" role="status" aria-live="polite">{{ announcement }}</p>
+            <noscript>
+                <meta http-equiv="refresh" content="10">
+                <p>This page refreshes every 10 seconds. <a href="{% url 'batch_job' job.pk %}">Refresh now</a></p>
+            </noscript>
+        </div>
+    </div>
+
+    {% elif job.state == 'failed' %}
+    <div class="box">
+        <div class="title-area"><h2>Something went wrong</h2></div>
+        <div class="content">
+            {% if show_detail and job.error_detail %}
+            <details>
+                <summary>Technical details (staff only)</summary>
+                <pre style="white-space: pre-wrap;">{{ job.error_detail }}</pre>
+            </details>
+            {% endif %}
+            {% if job.upload_expired %}<p>The uploaded file has been deleted, as files are only kept for a limited time, so it can't be applied again. Upload it again to check it afresh.</p>{% endif %}
+            <div class="actions">
+                {% if job.can_apply %}
+                <form method="POST" action="{% url 'batch_job_apply' job.pk %}" data-once>
+                    {% csrf_token %}
+                    <button class="button success" type="submit">Try applying again</button>
+                </form>
+                {% endif %}
+                {% if job.is_import %}<a class="button{% if job.can_apply %} hollow{% endif %}" href="{{ job.import_url }}">Upload a file</a>{% elif job.is_bulk %}<a class="button" href="{% url 'batch_bulk' %}">Choose the articles again</a>{% else %}<a class="button" href="{% url 'batch_export' %}">Start a new export</a>{% endif %}
+                {% if not job.applied %}
+                <form method="POST" action="{% url 'batch_job_discard' job.pk %}" data-once>{% csrf_token %}<button class="button clear" type="submit">Discard</button></form>
+                {% endif %}
+                <a class="button clear" href="{% url 'batch_index' %}">Back to batch import and export</a>
+            </div>
+        </div>
+    </div>
+
+    {% elif job.is_bulk %}
+    <div class="box">
+        <div class="title-area"><h2>{{ job.description }}</h2></div>
+        <div class="content">
+            {% with update=job.summary.update|default:0 unchanged=job.summary.unchanged|default:0 skipped=job.summary.skipped|default:0 %}
+            <ul class="summary-tiles">
+                <li class="tile-update{% if not update %} is-zero{% endif %}"><span class="count">{{ update }}</span> changed</li>
+                <li class="tile-match{% if not unchanged %} is-zero{% endif %}"><span class="count">{{ unchanged }}</span> already as asked</li>
+                <li class="tile-warnings{% if not skipped %} is-zero{% endif %}"><span class="count">{{ skipped }}</span> skipped</li>
+            </ul>
+            <div class="callout success">
+                <p>Done {{ job.applied|date:"j M Y, H:i" }}: {{ update }} article{{ update|pluralize }} changed{% if skipped %}, and {{ skipped }} skipped because the change couldn't be made to {{ skipped|pluralize:"it,them" }}{% endif %}.</p>
+            </div>
+            {% endwith %}
+            <div class="actions">
+                <a class="button" href="{% url 'batch_bulk' %}">Make another batch change</a>
+                <a class="button clear" href="{% url 'batch_index' %}">Back to batch import and export</a>
+            </div>
+        </div>
+    </div>
+
+    {% if job.summary.articles %}{% include "batch/partials/articles.html" %}{% endif %}
+
+    {% elif not job.is_import %}
+    <div class="box">
+        <div class="title-area"><h2>Your export is ready</h2></div>
+        <div class="content">
+            <p>{{ job.summary.articles }} article{{ job.summary.articles|pluralize }}, kept for a limited time.</p>
+            {% if job.result_name %}
+            <div class="actions">
+                <a class="button success" href="{% url 'batch_job_download' job.pk 'result' %}"><i class="fa fa-download" aria-hidden="true"></i> Download {{ job.result_name }}</a>
+                <form method="POST" action="{% url 'batch_job_discard' job.pk %}" data-once>{% csrf_token %}<button class="button clear" type="submit">Discard</button></form>
+            </div>
+            {% else %}
+            <p>This export has been deleted: exports are only kept for a limited time. <a href="{% url 'batch_export' %}">Start a new one</a> to get the current data.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    {% else %}
+    <div class="box">
+        <div class="title-area"><h2>{% if job.is_applied %}Applied{% else %}Check results{% endif %}</h2></div>
+        <div class="content">
+            {% with create=job.summary.create|default:0 update=job.summary.update|default:0 unchanged=job.summary.unchanged|default:0 problems=job.problem_count warnings=job.summary.warnings|default:0 %}
+            <ul class="summary-tiles">
+                <li class="tile-add{% if not create %} is-zero{% endif %}"><span class="count">{{ create }}</span> new {% if create == 1 %}{{ noun }}{% else %}{{ nouns }}{% endif %}</li>
+                <li class="tile-update{% if not update %} is-zero{% endif %}"><span class="count">{{ update }}</span> update{{ update|pluralize }}</li>
+                <li class="tile-match{% if not unchanged %} is-zero{% endif %}"><span class="count">{{ unchanged }}</span> unchanged</li>
+                <li class="tile-problems{% if not problems %} is-zero{% endif %}"><span class="count">{{ problems }}</span> problem{{ problems|pluralize }}</li>
+                <li class="tile-warnings{% if not warnings %} is-zero{% endif %}"><span class="count">{{ warnings }}</span> warning{{ warnings|pluralize }}</li>
+            </ul>
+            {% endwith %}
+
+            {% if job.is_applied %}
+                <div class="callout success">
+                    <p>Applied {{ job.applied|date:"j M Y, H:i" }}: {{ job.summary.create|default:0 }} {% if job.summary.create == 1 %}{{ noun }}{% else %}{{ nouns }}{% endif %} added and {{ job.summary.update|default:0 }} updated.</p>
+                </div>
+                <div class="actions">
+                    {% if job.result_name %}
+                    <a class="button success" href="{% url 'batch_job_download' job.pk 'result' %}"><i class="fa fa-download" aria-hidden="true"></i> Download with Janeway IDs</a>
+                    {% endif %}
+                    <a class="button clear" href="{% url 'batch_index' %}">Back to batch import and export</a>
+                </div>
+                {% if job.summary.create and job.result_name %}<p>Make any further changes in the downloaded file. It has the new articles' IDs, so they'll be updated rather than added again.</p>{% endif %}
+            {% elif job.problem_count %}
+                <div class="callout alert">
+                    <p><strong>Fix {{ job.problem_count }} problem{{ job.problem_count|pluralize }} before this file can be imported.</strong> Nothing has changed yet.</p>
+                    <p>Correct your file and upload it again. {% if problems_file %}The download marks each problem on its cell.{% endif %}{% if job.summary.articles %} <a href="?show=problems#batch-articles">See the problems by {{ noun }}</a>.{% endif %}</p>
+                </div>
+                <div class="actions">
+                    {% if problems_file %}<a class="button" href="{% url 'batch_job_download' job.pk 'problems' %}"><i class="fa fa-download" aria-hidden="true"></i> Download with problems marked</a>{% endif %}
+                    <a class="button hollow" href="{{ job.import_url }}">Upload a corrected file</a>
+                    <form method="POST" action="{% url 'batch_job_discard' job.pk %}" data-once>{% csrf_token %}<button class="button clear" type="submit">Discard</button></form>
+                </div>
+                {% if job.file_problems %}
+                <h3 class="notes-heading">Problems with the file</h3>
+                <ul class="file-notes is-problems">
+                    {% for entry in job.file_problems %}
+                    <li><span class="where">{% include "batch/partials/problem_location.html" %}:</span> {{ entry.message }}</li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+            {% elif job.upload_expired %}
+                <div class="callout warning">
+                    <p><strong>The uploaded file has been deleted</strong>, as files are only kept for a limited time, so these changes can't be applied. Upload the file again to check it against Janeway as it is now.</p>
+                </div>
+                <div class="actions">
+                    <a class="button" href="{{ job.import_url }}">Upload the file again</a>
+                    <form method="POST" action="{% url 'batch_job_discard' job.pk %}" data-once>{% csrf_token %}<button class="button clear" type="submit">Discard</button></form>
+                </div>
+            {% elif job.has_changes %}
+                <div class="callout primary">
+                    <p><strong>No problems.</strong> Check the changes below, then apply them. They're saved all at once: if anything fails, nothing changes.</p>
+                </div>
+                <div class="actions">
+                    <form method="POST" action="{% url 'batch_job_apply' job.pk %}" data-once>
+                        {% csrf_token %}
+                        <button class="button success" type="submit">Apply: {% if job.summary.create %}add {{ job.summary.create }} {% if job.summary.create == 1 %}{{ noun }}{% else %}{{ nouns }}{% endif %}{% if job.summary.update %}, {% endif %}{% endif %}{% if job.summary.update %}update {{ job.summary.update }}{% endif %}</button>
+                    </form>
+                    <form method="POST" action="{% url 'batch_job_discard' job.pk %}" data-once>{% csrf_token %}<button class="button clear" type="submit">Discard</button></form>
+                </div>
+            {% else %}
+                <div class="callout secondary">
+                    <p><strong>Nothing to change.</strong> Janeway already matches the file.</p>
+                </div>
+                <div class="actions">
+                    <a class="button" href="{{ job.import_url }}">Upload another file</a>
+                    <form method="POST" action="{% url 'batch_job_discard' job.pk %}" data-once>{% csrf_token %}<button class="button clear" type="submit">Discard</button></form>
+                </div>
+            {% endif %}
+
+            {% if job.summary.file_warnings %}
+            <h3 class="notes-heading">Warnings about the file</h3>
+            <ul class="file-notes">
+                {% for entry in job.summary.file_warnings %}
+                <li><span class="where">{% include "batch/partials/problem_location.html" %}:</span> {{ entry.message }}</li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if job.summary.articles %}{% include "batch/partials/articles.html" %}{% endif %}
+    {% endif %}
+</div>
+{% endblock body %}
+
+{% block js %}
+{{ block.super }}
+<script src="{% static 'batch/once.js' %}"></script>
+{% if job.is_active or job.summary.articles %}{% include "admin/core/partials/htmx.html" %}{% endif %}
+{% if job.is_active %}
+<script>
+    // Copy the new panel's announcement into the live region, only when it
+    // changes (phase or ten-percent step).
+    document.body.addEventListener("htmx:afterSettle", function (event) {
+        var panel = document.getElementById("batch-status");
+        var live = document.getElementById("batch-status-live");
+        if (!panel || !live) { return; }
+        var text = panel.getAttribute("data-announce") || "";
+        if (text && text !== live.textContent) { live.textContent = text; }
+    });
+</script>
+{% endif %}
+{% if job.summary.articles %}
+<script>
+    // After a filter or page loads, move focus to the list's heading so
+    // keyboard and screen reader users land on the new content.
+    document.body.addEventListener("htmx:afterSettle", function (event) {
+        if (event.detail.target && event.detail.target.id === "batch-articles") {
+            var heading = document.getElementById("batch-articles-heading");
+            if (heading) { heading.focus(); }
+        }
+    });
+</script>
+{% endif %}
+{% endblock js %}

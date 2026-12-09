@@ -1,0 +1,189 @@
+{% extends "admin/core/base.html" %}
+{% load static batch_tags %}
+
+{% block title %}Batch changes{% endblock title %}
+{% block title-section %}Batch changes{% endblock %}
+{% block title-sub %}Make one change to many articles at once: their section, licence, issue, keywords and more.{% endblock %}
+
+{% block breadcrumbs %}
+    {{ block.super }}
+    {% include "batch/breadcrumb.html" %}
+    <li>Batch changes</li>
+{% endblock %}
+
+{% block css %}{{ block.super }}{% include "batch/styles.html" %}{% endblock %}
+
+{% block body %}
+<div class="batch">
+    <div class="box">
+        <div class="title-area"><h2>1. Find the articles</h2></div>
+        <div class="content">
+            <form method="GET" class="bulk-filters" novalidate>
+                <div class="filter-grid">
+                    {% for field in filter_form %}
+                    <div class="filter-field">
+                        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.help_text %}<p class="help-text" id="{{ field.auto_id }}_help">{{ field.help_text }}</p>{% endif %}
+                        {% for error in field.errors %}<p class="form-error is-visible" role="alert">{{ error }}</p>{% endfor %}
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="actions">
+                    <button class="button" type="submit">Filter</button>
+                    {% if filter_form.is_filtered %}<a class="button clear" href="{% url 'batch_bulk' %}">Clear the filters</a>{% endif %}
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <form method="POST" action="{% url 'batch_bulk_confirm' %}" class="bulk-form export-form" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="filters" value="{{ filter_query }}">
+        <input type="hidden" name="page" value="{{ articles_page.number }}">
+
+        <div class="box">
+            <div class="title-area"><h2 id="bulk-list-heading">2. Choose them</h2></div>
+            <div class="content">
+                {% if action_form.non_field_errors %}
+                <div class="callout alert" role="alert">{% for error in action_form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
+                {% endif %}
+                <p><strong>{{ matching }} article{{ matching|pluralize }}</strong> match{{ matching|pluralize:"es," }}{% if filter_form.is_filtered %} the filters{% endif %}. Articles that were never submitted aren't listed.</p>
+                {% if articles_page %}
+                <table class="scroll batch-table bulk-table" aria-labelledby="bulk-list-heading">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="tick">
+                                <input type="checkbox" id="bulk-tick-page" class="bulk-tick-page" hidden>
+                                <label for="bulk-tick-page" class="show-for-sr">Tick every article on this page</label>
+                            </th>
+                            <th scope="col">ID</th>
+                            <th scope="col">Title</th>
+                            <th scope="col">Section</th>
+                            <th scope="col">Stage</th>
+                            <th scope="col">Licence</th>
+                            <th scope="col">Published</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for article in articles_page %}
+                        <tr>
+                            <td class="tick">
+                                <input type="checkbox" name="article" value="{{ article.pk }}" id="bulk-article-{{ article.pk }}"{% if article.pk|stringformat:"s" in ticked %} checked{% endif %}>
+                                <label for="bulk-article-{{ article.pk }}" class="show-for-sr">Tick article {{ article.pk }}: {{ article.title|striptags|truncatechars:80 }}</label>
+                            </td>
+                            <td><a href="{% url 'manage_archive_article' article.pk %}">{{ article.pk }}</a></td>
+                            <td class="title-cell">{{ article.title|striptags|truncatechars:140 }}</td>
+                            <td>{{ article.section.name|default:"—" }}</td>
+                            <td>{{ article.get_stage_display }}</td>
+                            <td>{{ article.license.short_name|default:"—" }}</td>
+                            <td class="nowrap">{{ article.date_published|date:"j M Y"|default:"—" }}</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+                {% if articles_page.has_other_pages %}
+                <nav aria-label="Pages of articles">
+                    <ul class="pagination">
+                        {% if articles_page.has_previous %}<li class="pagination-previous"><a href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ articles_page.previous_page_number }}">Previous</a></li>{% endif %}
+                        <li class="current"><span class="show-for-sr">You're on page</span> {{ articles_page.number }} of {{ articles_page.paginator.num_pages }}</li>
+                        {% if articles_page.has_next %}<li class="pagination-next"><a href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ articles_page.next_page_number }}">Next</a></li>{% endif %}
+                    </ul>
+                </nav>
+                <p class="list-note">Ticks are for this page only. To change articles across several pages, narrow the filters and choose every article that matches them.</p>
+                {% endif %}
+
+                <fieldset class="field-group">
+                    <legend>{{ action_form.selection.label }}</legend>
+                    {% for radio in action_form.selection %}
+                    <div class="choice">{{ radio.tag }} <label for="{{ radio.id_for_label }}">{{ radio.choice_label }}{% if radio.data.value == "all" %} ({{ matching }}){% endif %}</label></div>
+                    {% endfor %}
+                </fieldset>
+                {% else %}
+                <p class="empty-state">No articles match. Try different filters.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if articles_page %}
+        <div class="box">
+            <div class="title-area"><h2>3. Choose the change</h2></div>
+            <div class="content">
+                <div class="row expanded">
+                    <div class="large-6 columns">
+                        <div class="field-group">
+                            <label for="{{ action_form.action.id_for_label }}">{{ action_form.action.label }}</label>
+                            {{ action_form.action }}
+                            {% for error in action_form.action.errors %}<p class="form-error is-visible" role="alert">{{ error }}</p>{% endfor %}
+                        </div>
+                        {% for field, key in action_form.action_bound_fields %}
+                        <div class="field-group bulk-option" data-action="{{ key }}">
+                            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            {{ field }}
+                            {% if field.help_text %}<p class="help-text">{{ field.help_text }}</p>{% endif %}
+                            {% for error in field.errors %}<p class="form-error is-visible" role="alert">{{ error }}</p>{% endfor %}
+                        </div>
+                        {% endfor %}
+                        <div class="actions">
+                            <button class="button" type="submit">Review the change</button>
+                        </div>
+                    </div>
+                    <div class="large-6 columns">
+                        <p>Nothing changes yet. The next page says how many articles will change, and the change starts only when you confirm it.</p>
+                        <p>It then runs in the background, all at once: if anything fails, no article changes. Articles the change can't be made to, such as an unpublished one when setting a publication date, are skipped and listed.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </form>
+</div>
+{% endblock body %}
+
+{% block js %}
+{{ block.super }}
+<script>
+    (function () {
+        var form = document.querySelector(".batch form.bulk-form");
+        if (!form) { return; }
+
+        // Show only the chosen change's own fields.
+        var action = form.querySelector("select[name=action]");
+        function showOptions() {
+            form.querySelectorAll(".bulk-option").forEach(function (box) {
+                var show = (action && action.value === box.dataset.action) || box.querySelector(".form-error");
+                box.hidden = !show;
+            });
+        }
+        if (action) { action.addEventListener("change", showOptions); }
+        showOptions();
+
+        // "Tick every article on this page". Ticking an article also
+        // chooses "Only the articles I've ticked".
+        var all = form.querySelector(".bulk-tick-page");
+        var boxes = form.querySelectorAll("input[name=article]");
+        var ticked = form.querySelector("input[name=selection][value=ticked]");
+        function sync() {
+            var count = Array.prototype.filter.call(boxes, function (box) { return box.checked; }).length;
+            if (all) {
+                all.checked = count === boxes.length && count > 0;
+                all.indeterminate = count > 0 && count < boxes.length;
+            }
+        }
+        if (all) {
+            all.hidden = false;
+            all.addEventListener("change", function () {
+                boxes.forEach(function (box) { box.checked = all.checked; });
+                if (ticked) { ticked.checked = true; }
+            });
+        }
+        boxes.forEach(function (box) {
+            box.addEventListener("change", function () {
+                if (box.checked && ticked) { ticked.checked = true; }
+                sync();
+            });
+        });
+        sync();
+    })();
+</script>
+{% endblock js %}

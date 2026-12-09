@@ -1,0 +1,19 @@
+<div id="batch-status"
+     {% if job.is_active %}hx-get="{{ status_url }}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}
+     data-announce="{{ announcement }}">
+    {% if job.is_active %}
+        <p class="status-line"><strong>{{ job.status }}…</strong>
+        {% if progress.label and progress.label != "Starting" and progress.label != "Waiting" %}{{ progress.label }}{% if progress.total %}: {{ progress.done }} of {{ progress.total }}{% else %}…{% endif %}{% endif %}</p>
+        {% if progress.total %}
+        <progress value="{{ progress.done }}" max="{{ progress.total }}" aria-label="{{ progress.label }}"></progress>
+        {% else %}
+        <progress aria-label="{{ job.status }}"></progress>
+        {% endif %}
+        <p class="meta">You can leave this page. The job keeps running, and you'll find it under Recent jobs.</p>
+        {% if waiting_long %}
+        <div class="callout warning">
+            <p>This job has been waiting for over {{ waiting_hint_minutes }} minutes. If it doesn't start soon, ask your Janeway administrator to check the job runner.</p>
+        </div>
+        {% endif %}
+    {% endif %}
+</div>

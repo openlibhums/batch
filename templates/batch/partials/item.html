@@ -1,0 +1,62 @@
+{% load batch_tags %}<div class="item{% if item.action == 'error' %} is-error{% endif %}">
+    <div class="item-header">
+        <h3>
+            {% if item.article_id %}<a href="{% url 'manage_archive_article' item.article_id %}">{{ item.article_id }}</a>{% else %}{{ item.key }}{% endif %}{% if item.title %}: {{ item.title|truncatechars:120 }}{% endif %}
+        </h3>
+        <span class="badge label {% if item.action == 'error' %}{% if job.is_bulk %}warning{% else %}alert{% endif %}{% elif item.action == 'create' %}success{% elif item.action == 'update' %}primary{% else %}secondary{% endif %}">{{ item|action_label:applied }}</span>
+        {% if item.rows.Articles %}<span class="rows">{% if item.rows.file %}{{ item.rows.file }}, row{% else %}Row{% endif %}{{ item.rows.Articles|length|pluralize }} {{ item.rows.Articles|join:", " }}</span>{% endif %}
+    </div>
+    {% if item.problems and show != "warnings" %}
+    <ul class="notes" aria-label="Problems">
+        {% for entry in item.problems %}
+        <li><span class="where">{% include "batch/partials/item_location.html" %}:</span> {{ entry.message }}</li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+    {% if item.warnings and show != "problems" %}
+    <ul class="notes is-warnings" aria-label="Warnings">
+        {% for entry in item.warnings %}
+        <li><span class="where">{% include "batch/partials/item_location.html" %}:</span> {{ entry.message }}</li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+    {% if show == "problems" or show == "warnings" %}
+    {# The Problems and Warnings tabs show only those; the other tabs show the changes. #}
+    {% else %}
+    {% if item.changes %}
+    {# New articles have nothing to compare with, so they get two columns. #}
+    {% with new=item.is_new columns=item.is_new|yesno:"2,3" %}
+    <table class="changes">
+        <colgroup><col class="col-field">{% if new %}<col>{% else %}<col><col>{% endif %}</colgroup>
+        <thead>
+            <tr>
+                <th scope="col">Field</th>
+                {% if new %}
+                <th scope="col">Value</th>
+                {% else %}
+                <th scope="col">{% if applied %}Before{% else %}Current{% endif %}</th>
+                <th scope="col">{% if applied %}After{% else %}New{% endif %}</th>
+                {% endif %}
+            </tr>
+        </thead>
+        {% for group, changes in item.change_groups %}
+        <tbody>
+            <tr class="group-row"><th colspan="{{ columns }}" scope="rowgroup">{{ group }}</th></tr>
+            {% for change in changes %}
+            <tr>
+                <th scope="row">{{ change.field }}</th>
+                {% if not new %}
+                <td class="old" data-label="{% if applied %}Before{% else %}Current{% endif %}">{% if change.old %}<div class="value">{{ change.old }}</div>{% else %}<span class="show-for-sr">empty</span><span aria-hidden="true">—</span>{% endif %}</td>
+                {% endif %}
+                <td class="new" data-label="{% if new %}Value{% elif applied %}After{% else %}New{% endif %}">{% if change.new %}<div class="value">{{ change.new }}</div>{% else %}<span class="empty">(empty)</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+        {% endfor %}
+    </table>
+    {% endwith %}
+    {% elif not item.problems %}
+    <p class="item-unchanged">No changes.</p>
+    {% endif %}
+    {% endif %}
+</div>

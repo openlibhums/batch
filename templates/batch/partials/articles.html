@@ -1,0 +1,16 @@
+<div class="box" id="batch-articles" hx-target="this" hx-swap="outerHTML" hx-push-url="true">
+    <div class="title-area"><h2 id="batch-articles-heading" tabindex="-1">{{ nouns|capfirst }}</h2></div>
+    <div class="content">
+        <ul class="tabs-nav" aria-label="Filter {{ nouns }}">
+            {% for value, label, count in show_choices %}
+            <li><a href="?show={{ value }}" hx-get="?show={{ value }}"{% if not count %} class="is-empty"{% endif %}{% if value == show %} aria-current="page"{% endif %}>{{ label }} ({{ count }})</a></li>
+            {% endfor %}
+        </ul>
+        {% for item in items_page %}
+            {% include "batch/partials/item.html" with applied=job.is_applied %}
+        {% empty %}
+            <p class="empty-state">Nothing here.</p>
+        {% endfor %}
+        {% include "batch/partials/pagination.html" with page=items_page hx=True %}
+    </div>
+</div>

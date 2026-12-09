@@ -1,0 +1,25 @@
+{% extends "admin/core/base.html" %}
+{% load static %}
+
+{% block title %}Batch job queue{% endblock title %}
+{% block title-section %}Batch job queue{% endblock %}
+{% block title-sub %}Imports and exports for every journal. Only staff can see this page.{% endblock %}
+
+{% block breadcrumbs %}
+    {{ block.super }}
+    <li>Batch job queue</li>
+{% endblock %}
+
+{% block css %}{{ block.super }}{% include "batch/styles.html" %}{% endblock %}
+
+{% block body %}
+<div class="batch">
+    {% include "batch/partials/queue.html" %}
+</div>
+{% endblock body %}
+
+{% block js %}
+{{ block.super }}
+<script src="{% static 'batch/once.js' %}"></script>
+{% include "admin/core/partials/htmx.html" %}
+{% endblock js %}

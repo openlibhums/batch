@@ -1,0 +1,51 @@
+{% extends "admin/core/base.html" %}
+{% load static %}
+
+{% block title %}Confirm the batch change{% endblock title %}
+{% block title-section %}Confirm the batch change{% endblock %}
+
+{% block breadcrumbs %}
+    {{ block.super }}
+    {% include "batch/breadcrumb.html" %}
+    <li><a href="{{ back }}">Batch changes</a></li>
+    <li>Confirm</li>
+{% endblock %}
+
+{% block css %}{{ block.super }}{% include "batch/styles.html" %}{% endblock %}
+
+{% block body %}
+<div class="batch">
+    <div class="box">
+        <div class="title-area"><h2>{{ options.description }}: {{ count }} article{{ count|pluralize }}</h2></div>
+        <div class="content">
+            {% if notes %}
+            <ul>
+                {% for note in notes %}<li>{{ note }}</li>{% endfor %}
+            </ul>
+            {% endif %}
+            <p>The change runs in the background, all at once: if anything fails, no article changes. When it's done, its page lists every article with what changed.</p>
+            <div class="actions">
+                <form method="POST" action="{% url 'batch_bulk_start' %}" data-once>
+                    {% csrf_token %}
+                    <input type="hidden" name="token" value="{{ token }}">
+                    <button class="button success" type="submit">{{ options.description }}: {{ count }} article{{ count|pluralize }}</button>
+                </form>
+                <a class="button clear" href="{{ back }}">Back</a>
+            </div>
+
+            <h3>The articles</h3>
+            <ul>
+                {% for article in sample %}
+                <li><a href="{% url 'manage_archive_article' article.pk %}">{{ article.pk }}</a>: {{ article.title|striptags|truncatechars:140 }}</li>
+                {% endfor %}
+            </ul>
+            {% if more %}<p class="list-note">And {{ more }} more.</p>{% endif %}
+        </div>
+    </div>
+</div>
+{% endblock body %}
+
+{% block js %}
+{{ block.super }}
+<script src="{% static 'batch/once.js' %}"></script>
+{% endblock js %}

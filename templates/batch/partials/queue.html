@@ -1,0 +1,130 @@
+<div id="batch-queue" hx-get="{% url 'batch_queue' %}" hx-trigger="every 10s" hx-swap="outerHTML">
+    <div class="box">
+        <div class="title-area"><h2>Job runner</h2></div>
+        <div class="content">
+            <ul class="summary-tiles">
+                <li class="tile-update{% if not queued_count %} is-zero{% endif %}"><span class="count">{{ queued_count }}</span> waiting</li>
+                <li class="tile-add{% if not running_count %} is-zero{% endif %}"><span class="count">{{ running_count }}</span> running</li>
+                {% if preparing_count %}<li class="tile-update"><span class="count">{{ preparing_count }}</span> being prepared</li>{% endif %}
+                <li class="tile-problems{% if not failed_count %} is-zero{% endif %}"><span class="count">{{ failed_count }}</span> failed of the last {{ recent|length }}</li>
+            </ul>
+            {% if backend == "cron" %}
+                <p>Jobs are run by <code>manage.py batch_run_jobs</code> from cron, once a minute.
+                {% if last_run %}It last ran {{ last_run|timesince }} ago ({{ last_run|date:"Y-m-d H:i:s" }}).{% else %}It hasn't run since the plugin was installed.{% endif %}</p>
+            {% elif backend == "rq" %}
+                {% if rq.error %}
+                <p>Jobs are run by an RQ worker, but Redis can't be reached: <code>{{ rq.error }}</code></p>
+                {% else %}
+                <p>Jobs are run by RQ. {{ rq.workers }} worker{{ rq.workers|pluralize }} listening; {{ rq.queued }} job{{ rq.queued|pluralize }} in the Redis queue.</p>
+                {% endif %}
+            {% else %}
+                <p>Jobs run inside the web request (<code>BATCH_JOB_BACKEND = "inline"</code>). Use this for development only.</p>
+            {% endif %}
+            {% if can_run_now %}
+            <div class="callout secondary">
+                <p><strong>Debug mode:</strong> start the job runner now, in a process of its own, instead of waiting for cron or a worker.</p>
+                <form method="POST" action="{% url 'batch_queue_run' %}" data-once>
+                    {% csrf_token %}
+                    <button id="batch-run-now" class="button" type="submit"{% if not queued_count %} disabled{% endif %}>Run {{ queued_count }} waiting job{{ queued_count|pluralize }} now</button>
+                </form>
+            </div>
+            {% elif runner_late %}
+            <div class="callout {% if stuck %}alert{% else %}warning{% endif %}">
+                {% if backend == "cron" %}
+                <p><strong>The cron runner doesn't seem to be running.</strong> Check the crontab of the user Janeway runs as has a line like this, and that it works when run by hand:</p>
+                <pre>* * * * * /path/to/venv/bin/python3 /path/to/janeway/src/manage.py batch_run_jobs &gt;&gt; /path/to/files/batch/cron.log 2&gt;&amp;1</pre>
+                <p>Errors from the runner go to <code>cron.log</code> in the batch files folder.</p>
+                {% else %}
+                <p><strong>No RQ worker is available.</strong> Start one with <code>manage.py batch_worker</code>, and check <code>BATCH_REDIS_URL</code>.</p>
+                {% endif %}
+            </div>
+            {% elif stuck %}
+            <div class="callout warning"><p>The oldest waiting job has been queued for more than a few minutes. The runner may be busy with a long job.</p></div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="box">
+        <div class="title-area"><h2>Waiting and running</h2></div>
+        <div class="content">
+            {% if active %}
+            <table class="scroll batch-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Place</th>
+                        <th scope="col">Job</th>
+                        <th scope="col">Journal</th>
+                        <th scope="col">Step</th>
+                        <th scope="col">Started by</th>
+                        <th scope="col">Waiting or running for</th>
+                        <th scope="col">Progress</th>
+                        <th scope="col"><span class="show-for-sr">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for job in active %}
+                    <tr>
+                        <td>{% if job.position %}{{ job.position }}{% elif job.state == "preparing" %}<span class="badge label secondary">Preparing</span>{% else %}<span class="badge label primary">Running</span>{% endif %}</td>
+                        <td><a href="{{ job.url }}">{{ job.label }} #{{ job.pk }}</a>{% if job.original_filename %}<br><small>{{ job.original_filename }}</small>{% endif %}</td>
+                        <td>{{ job.journal.code }}</td>
+                        <td>{{ job.get_step_display }}</td>
+                        <td>{{ job.created_by.full_name|default:"" }}</td>
+                        <td>{{ job.waited_text }}</td>
+                        <td>
+                            {% if job.current %}
+                                {% if job.current.total %}{{ job.current.done }} of {{ job.current.total }}{% endif %} {{ job.current.label }}
+                                {% if job.heartbeat %}<br><small>Last report {{ job.heartbeat|timesince }} ago. Marked as failed after {{ stale_minutes }} minutes without one.</small>{% endif %}
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if job.position or job.state == "preparing" %}
+                            <form method="POST" action="{% url 'batch_queue_cancel' job.pk %}" data-once>
+                                {% csrf_token %}
+                                <button id="batch-cancel-{{ job.pk }}" class="button tiny alert" type="submit">Cancel<span class="show-for-sr"> job #{{ job.pk }}</span></button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p class="empty-state">Nothing is waiting or running.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="box">
+        <div class="title-area"><h2>Recently finished</h2></div>
+        <div class="content">
+            {% if recent %}
+            <table class="scroll batch-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Job</th>
+                        <th scope="col">Journal</th>
+                        <th scope="col">Started by</th>
+                        <th scope="col">Finished</th>
+                        <th scope="col">Took</th>
+                        <th scope="col">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for job in recent %}
+                    <tr>
+                        <td><a href="{{ job.url }}">{{ job.label }} #{{ job.pk }}</a>{% if job.original_filename %}<br><small>{{ job.original_filename }}</small>{% endif %}</td>
+                        <td>{{ job.journal.code }}</td>
+                        <td>{{ job.created_by.full_name|default:"" }}</td>
+                        <td>{{ job.finished|date:"Y-m-d H:i" }}</td>
+                        <td>{{ job.took }}</td>
+                        <td><span class="badge label {{ job.status_class }}">{{ job.status }}</span>{% if job.state == "failed" and job.message %}<br><small>{{ job.message|truncatechars:140 }}</small>{% endif %}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p class="empty-state">No jobs yet.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>

@@ -1,0 +1,163 @@
+{% extends "admin/core/base.html" %}
+{% load static %}
+
+{% block title %}{% if kind %}Import {{ kind.title|lower }}{% elif is_jats %}Import JATS{% else %}Import articles{% endif %}{% endblock title %}
+{% block title-section %}{% if kind %}Import {{ kind.title|lower }}{% elif is_jats %}Import JATS{% else %}Import articles{% endif %}{% endblock %}
+
+{% block breadcrumbs %}
+    {{ block.super }}
+    {% include "batch/breadcrumb.html" %}
+    <li>Import</li>
+{% endblock %}
+
+{% block css %}{{ block.super }}{% include "batch/styles.html" %}{% endblock %}
+
+{% block body %}
+<div class="batch">
+    <div class="box">
+        <div class="title-area"><h2>Upload a file</h2></div>
+        <div class="content">
+            <div class="row expanded">
+                <div class="large-6 columns">
+                    <form method="POST" enctype="multipart/form-data" class="upload-form"
+                          data-start-url="{% url 'batch_upload_start' %}"
+                          data-chunk-url="{% url 'batch_upload_chunk' '00000000-0000-0000-0000-000000000000' %}"
+                          data-finish-url="{% url 'batch_upload_finish' '00000000-0000-0000-0000-000000000000' %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="import_type" value="{{ import_type }}" data-option>
+                        {% if form.non_field_errors %}<div class="callout alert">{{ form.non_field_errors }}</div>{% endif %}
+                        <div class="upload-field{% if form.file.errors %} has-error{% endif %}">
+                            <label id="upload-label" for="{{ form.file.id_for_label }}">{% if kind %}Spreadsheet{% if kind.zip_allowed %} or zip{% endif %}{% elif is_jats %}JATS XML file or zip{% else %}{{ form.file.label }}{% endif %}</label>
+                            <div class="dropzone">
+                                {{ form.file }}
+                                <div class="dropzone-text" aria-hidden="true">
+                                    <i class="fa fa-upload" aria-hidden="true"></i>
+                                    <strong class="dropzone-title" id="upload-choose">Choose a file</strong>
+                                    <span class="dropzone-file">or drag it here</span>
+                                </div>
+                            </div>
+                            <p class="help-text" id="upload-help">{% if kind %}A CSV or .xlsx file{% if kind.zip_allowed %}, or a zip containing it and the review files{% endif %}.{% elif is_jats %}One JATS XML file, or a zip of JATS files with their figures and PDFs.{% else %}{{ form.file.help_text }}{% endif %}</p>
+                            {% if form.file.errors %}<p class="form-error is-visible" id="upload-error" role="alert">{{ form.file.errors|join:" " }}</p>{% endif %}
+                        </div>
+                        {% if kind.reset_option %}
+                        <div class="field-group">
+                            <div class="choice"><input type="checkbox" name="send_reset" id="id_send_reset" value="1" data-option aria-describedby="send-reset-help"> <label for="id_send_reset">Email new accounts a link to set their password</label></div>
+                            <p class="help-text" id="send-reset-help">Only people who don't have an account yet get it, after you apply. Let them know first, so it isn't mistaken for spam.</p>
+                        </div>
+                        {% endif %}
+                        {% if is_jats %}
+                        <div class="field-group">
+                            <label for="id_stage">Stage for new articles</label>
+                            <select name="stage" id="id_stage" data-option>
+                                {% for code, label in stage_choices %}<option value="{{ code }}"{% if code == "Published" %} selected{% endif %}>{{ label }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        {% endif %}
+                        <div class="actions">
+                            <button class="button" type="submit">Upload and check</button>
+                            <a class="button clear" href="{% url 'batch_index' %}">Cancel</a>
+                        </div>
+                    </form>
+                    <div id="batch-upload-progress" class="upload-progress" hidden>
+                        <progress value="0" max="1" aria-label="Upload progress"></progress>
+                        <p class="upload-detail"></p>
+                        <p class="upload-live show-for-sr" role="status" aria-live="polite"></p>
+                        <div class="actions">
+                            <button type="button" class="button secondary hollow upload-stop" hidden>Stop</button>
+                            <button type="button" class="button upload-retry" hidden>Carry on</button>
+                        </div>
+                    </div>
+                    <p class="upload-note">Uploading doesn't change anything. Janeway checks the file first and shows you what it would do.</p>
+                </div>
+                <div class="large-6 columns">
+                    {% if kind %}
+                    <h3 class="aside-heading">What to upload</h3>
+                    <p>{{ kind.description }}</p>
+                    <p>One row per {{ kind.noun }}, with these columns. They're the same as the old imports plugin's, so files made for it still work.</p>
+                    <dl class="column-list">
+                        {% for header, help in kind.help %}<dt>{{ header }}</dt><dd>{{ help }}</dd>{% endfor %}
+                    </dl>
+                    <p><a href="{% url 'batch_records_template' import_type %}">Download the template</a></p>
+                    {% elif is_jats %}
+                    <h3 class="aside-heading">What to upload</h3>
+                    <ul>
+                        <li>One JATS XML file, or a zip with several. Each XML file becomes an article, with the XML as its galley.</li>
+                        <li>Put each article's figures in the zip, at the paths its XML gives in <code>xlink:href</code>.</li>
+                        <li>A PDF with the same name as the XML, in the same folder, becomes its PDF galley.</li>
+                        <li>An article whose DOI is already in the journal is updated instead of added again.</li>
+                    </ul>
+                    <p>As with spreadsheets, you'll see every change before anything is saved.</p>
+                    {% else %}
+                    <h3 class="aside-heading">What to upload</h3>
+                    <ul>
+                        <li>An Excel workbook (.xlsx) or a CSV file.</li>
+                        <li>For galleys, a zip with the spreadsheet and the files. Give each file's path in PDF URI or a galley column.</li>
+                        <li>Save CSV files as <strong>UTF-8</strong>. In Excel, that's "CSV UTF-8 (Comma delimited)".</li>
+                        <li>Up to {{ max_upload_bytes|filesizeformat }}. If your connection drops, the upload carries on where it stopped. If you close the page, choose the same file again to pick it up.</li>
+                    </ul>
+                    <p>No file yet? <a href="{% url 'batch_export' %}">Export the articles</a> you want to change, or start from the <a href="{% url 'batch_template' 'xlsx' %}">template</a>. The <a href="{% url 'batch_template' 'zip' %}">sample zip</a> shows how to add PDF, XML and HTML galleys.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% if server_form %}
+    <div class="box" id="server-file">
+        <div class="title-area"><h2>Import a file from the server</h2></div>
+        <div class="content">
+            <div class="row expanded">
+                <div class="large-6 columns">
+                    <form method="POST" action="{% url 'batch_import_server' %}" data-once>
+                        {% csrf_token %}
+                        <input type="hidden" name="import_type" value="{{ import_type }}">
+                        <div class="upload-field{% if server_form.path.errors %} has-error{% endif %}">
+                            <label for="{{ server_form.path.id_for_label }}">{{ server_form.path.label }}</label>
+                            {{ server_form.path }}
+                            <datalist id="server-files">
+                                {% for name in server_files %}<option value="{{ name }}"></option>{% endfor %}
+                            </datalist>
+                            <p class="help-text" id="server-help">{{ server_form.path.help_text }}</p>
+                            {% if server_form.path.errors %}<p class="form-error is-visible" id="server-error" role="alert">{{ server_form.path.errors|join:" " }}</p>{% endif %}
+                        </div>
+                        {% if kind.reset_option %}
+                        <div class="field-group">
+                            <div class="choice"><input type="checkbox" name="send_reset" id="id_server_send_reset" value="1" aria-describedby="server-send-reset-help"> <label for="id_server_send_reset">Email new accounts a link to set their password</label></div>
+                            <p class="help-text" id="server-send-reset-help">Only people who don't have an account yet get it, after you apply.</p>
+                        </div>
+                        {% endif %}
+                        {% if is_jats %}
+                        <div class="field-group">
+                            <label for="id_server_stage">Stage for new articles</label>
+                            <select name="stage" id="id_server_stage">
+                                {% for code, label in stage_choices %}<option value="{{ code }}"{% if code == "Published" %} selected{% endif %}>{{ label }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        {% endif %}
+                        <div class="actions">
+                            <button class="button" type="submit">Check this file</button>
+                        </div>
+                    </form>
+                </div>
+                <div class="large-6 columns">
+                    <h3 class="aside-heading">For files too big to upload</h3>
+                    <p>Only superusers see this. Copy the file into the server folder (with scp or rsync), then give its path here. It's checked like an upload, and the original is left where it is.</p>
+                    <p>Server folder: <code>{{ server_folder }}</code></p>
+                    {% if server_files %}
+                        <p>{{ server_files|length }} file{{ server_files|length|pluralize }} there now. Start typing to pick one.</p>
+                    {% else %}
+                        <p>No .xlsx, .csv, .zip or .xml files there yet.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock body %}
+
+{% block js %}
+{{ block.super }}
+<script src="{% static 'batch/dropzone.js' %}"></script>
+<script src="{% static 'batch/uploader.js' %}"></script>
+<script src="{% static 'batch/once.js' %}"></script>
+{% endblock js %}

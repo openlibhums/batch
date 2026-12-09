@@ -1,0 +1,1 @@
+{% if entry.file %}{{ entry.file }}, row {{ entry.file_row }}{% if entry.column %}, {{ entry.column }}{% endif %}{% elif entry.row %}Row {{ entry.row }}{% if entry.column %}, {{ entry.column }}{% endif %}{% elif entry.column %}Column {{ entry.column }}{% else %}The file{% endif %}

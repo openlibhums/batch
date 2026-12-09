@@ -1,0 +1,100 @@
+{% extends "admin/core/base.html" %}
+
+{% block title %}Batch import and export{% endblock title %}
+{% block title-section %}Batch import and export{% endblock %}
+
+{% block breadcrumbs %}
+    {{ block.super }}
+    <li>Batch import and export</li>
+{% endblock %}
+
+{% block css %}{{ block.super }}{% include "batch/styles.html" %}{% endblock %}
+
+{% block body %}
+<div class="batch">
+    <h2 class="batch-section-title">Import and export</h2>
+    <div class="batch-cards">
+        <div class="batch-card">
+            <span class="batch-card-icon"><span class="fa fa-upload" aria-hidden="true"></span></span>
+            <h3>Import articles</h3>
+            <p>Add new articles, or update existing ones, from a spreadsheet. You'll see every change before anything is saved.</p>
+            <p class="card-links">Templates: <a href="{% url 'batch_template' 'xlsx' %}">Excel</a> · <a href="{% url 'batch_template' 'csv' %}">CSV</a> · <a href="{% url 'batch_template' 'zip' %}">sample zip with galleys</a></p>
+            <div class="card-actions"><a class="button" href="{% url 'batch_import' %}">Upload a file</a></div>
+        </div>
+        <div class="batch-card">
+            <span class="batch-card-icon"><span class="fa fa-download" aria-hidden="true"></span></span>
+            <h3>Export articles</h3>
+            <p>Download articles as a spreadsheet, with their galleys if you like. Edit it and upload it again to update them.</p>
+            <div class="card-actions"><a class="button" href="{% url 'batch_export' %}">Export articles</a></div>
+        </div>
+        <div class="batch-card">
+            <span class="batch-card-icon"><span class="fa fa-pencil-square-o" aria-hidden="true"></span></span>
+            <h3>Batch changes</h3>
+            <p>Make one change to many articles at once, such as a new section, licence, issue or keywords, without a spreadsheet.</p>
+            <div class="card-actions"><a class="button" href="{% url 'batch_bulk' %}">Make a batch change</a></div>
+        </div>
+        <div class="batch-card">
+            <span class="batch-card-icon"><span class="fa fa-th-list" aria-hidden="true"></span></span>
+            <h3>Other imports</h3>
+            <ul class="card-list">
+                <li><a href="{% url 'batch_import_type' 'jats' %}">JATS XML</a></li>
+                {% for kind in record_kinds %}<li><a href="{% url 'batch_import_type' kind.code %}">{{ kind.title }}</a></li>{% endfor %}
+            </ul>
+        </div>
+    </div>
+
+    <div class="box">
+        <div class="title-area"><h2>Recent jobs</h2></div>
+        <div class="content">
+            {% if queue_url %}<p class="meta"><a href="{{ queue_url }}">Job queue for all journals</a> (staff only)</p>{% endif %}
+            {% if jobs_page %}
+            <table class="scroll batch-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Job</th>
+                        <th scope="col">Details</th>
+                        <th scope="col">Started by</th>
+                        <th scope="col">When</th>
+                        <th scope="col">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for job in jobs_page %}
+                    <tr>
+                        <td class="title-cell nowrap"><a href="{% url 'batch_job' job.pk %}">{{ job.label }} #{{ job.pk }}</a></td>
+                        <td>{% if job.is_import %}{{ job.original_filename }}{% elif job.is_bulk %}{{ job.description }}{% if job.summary.articles is not None %} ({{ job.summary.articles }} article{{ job.summary.articles|pluralize }}){% endif %}{% elif job.summary.articles is not None %}{{ job.summary.articles }} article{{ job.summary.articles|pluralize }}{% endif %}</td>
+                        <td>{{ job.created_by.full_name|default:"" }}</td>
+                        <td class="nowrap">{{ job.created|date:"j M Y, H:i" }}</td>
+                        <td><span class="badge label {{ job.status_class }}">{{ job.status }}</span></td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            {% include "batch/partials/pagination.html" with page=jobs_page %}
+            {% else %}
+            <p class="empty-state">No imports, exports or batch changes yet.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="box">
+        <div class="title-area"><h2>How the spreadsheet works</h2></div>
+        <div class="content">
+            {% include "batch/partials/how_it_works.html" %}
+            <details>
+                <summary>All the columns</summary>
+                {% for group, group_columns in column_groups %}
+                <h3>{{ group }}</h3>
+                {% if forloop.last %}<p>{{ author_rows_help }}</p>{% endif %}
+                <dl class="column-list">
+                    {% for column in group_columns %}
+                    <dt>{{ column.header }}</dt>
+                    <dd>{{ column.help|default:"&nbsp;" }}{% if column.example %} <em>Example: {{ column.example }}</em>{% endif %}{% if not column.clearable %} Can't be cleared.{% endif %}</dd>
+                    {% endfor %}
+                </dl>
+                {% endfor %}
+            </details>
+        </div>
+    </div>
+</div>
+{% endblock body %}
