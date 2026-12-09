@@ -135,10 +135,19 @@ class PeopleTests(RecordsTestCase):
     def test_contacts_are_added_once(self):
         upload = "name, email_address, role\nAda Lovelace,ada@example.org,Managing editor\n"
         self.apply(self.check_kind(records.CONTACTS, csv_upload("contacts.csv", upload)))
-        contacts = records.journal_contacts(self.journal).filter(account__email="ada@example.org")
-        self.assertEqual([c.role for c in contacts], ["Managing editor"])
+        contacts = records.journal_contacts(self.journal).filter(email="ada@example.org")
+        self.assertEqual([(c.name, c.role) for c in contacts], [("Ada Lovelace", "Managing editor")])
         again = self.check_kind(records.CONTACTS, csv_upload("contacts.csv", upload))
         self.assertEqual(again.summary["unchanged"], 1)
+
+    def test_a_contacts_name_and_role_are_updated(self):
+        upload = "name, email_address, role\nAda Lovelace,ada@example.org,Managing editor\n"
+        self.apply(self.check_kind(records.CONTACTS, csv_upload("contacts.csv", upload)))
+        self.apply(self.check_kind(records.CONTACTS, csv_upload(
+            "contacts.csv", "name, email_address, role\nAda King,ADA@example.org,Editor\n",
+        )))
+        contacts = records.journal_contacts(self.journal)
+        self.assertEqual([(c.name, c.email, c.role) for c in contacts], [("Ada King", "ada@example.org", "Editor")])
 
 
 class ReviewTests(RecordsTestCase):

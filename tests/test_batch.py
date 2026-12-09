@@ -1736,10 +1736,9 @@ class SecondReviewTests(BatchTestCase):
         self.assertEqual(values.split_keywords("one\ntwo, three"), ["one", "two", "three"])
 
     def test_deleted_custom_field_answers_are_exported(self):
-        submission_models.FieldAnswer.objects.create(
-            field=None, field_name="Old field", article=self.article, answer="Kept",
-        )
-        self.assertEqual(self.export_rows()[0]["Answers to deleted custom fields"], "Old field: Kept")
+        # Janeway 1.8 doesn't keep a deleted field's name on its answers.
+        submission_models.FieldAnswer.objects.create(field=None, article=self.article, answer="Kept")
+        self.assertEqual(self.export_rows()[0]["Answers to deleted custom fields"], "Deleted field: Kept")
         self.round_trip()
 
     # Affiliations

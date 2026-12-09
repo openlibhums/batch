@@ -393,12 +393,13 @@ class PeopleTests(RecordsTestCase):
         self.apply(self.reviewers(",Ada,,Lovelace,ada@example.org,,,,\n"))
         self.assertTrue(core_models.Account.objects.get(email="ada@example.org").is_active)
 
-    def test_contact_accounts_are_active_and_names_must_fit(self):
+    def test_contact_names_must_fit_and_no_account_is_made(self):
         job = self.check_kind(records.CONTACTS, csv_upload("c.csv", "name,email,role\n{} Lovelace,ada@example.org,Editor\n".format(
             "A" * 400)))
         self.assertIn("Name can be at most", " ".join(self.problems(job)))
         self.apply(self.check_kind(records.CONTACTS, csv_upload("c.csv", "name,email,role\nAda Lovelace,ada@example.org,Editor\n")))
-        self.assertTrue(core_models.Account.objects.get(email="ada@example.org").is_active)
+        # Janeway 1.8's contacts hold their own name and email.
+        self.assertFalse(core_models.Account.objects.filter(email="ada@example.org").exists())
 
     def test_email_over_254_characters(self):
         email = "a" * 60 + "@" + ".".join(["b" * 60] * 4) + ".org"
