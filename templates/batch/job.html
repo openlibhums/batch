@@ -192,7 +192,7 @@
 {% block js %}
 {{ block.super }}
 <script src="{% static 'batch/once.js' %}"></script>
-{% if job.is_active or job.summary.articles %}{% include "admin/core/partials/htmx.html" %}{% endif %}
+{% if job.is_active or job.summary.articles %}{% include "batch/partials/htmx.html" %}{% endif %}
 {% if job.is_active %}
 <script>
     // Copy the new panel's announcement into the live region, only when it

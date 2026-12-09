@@ -135,7 +135,8 @@ def article_data(article, include_files, files_out):
         for answer in article.fieldanswer_set.all() if answer.field_id
     }
     orphans = [
-        "{}: {}".format(answer.field_name or "Deleted field", answer.answer or "")
+        # Janeway 1.8 doesn't keep a deleted field's name on its answers.
+        "{}: {}".format(getattr(answer, "field_name", None) or "Deleted field", answer.answer or "")
         for answer in sorted(article.fieldanswer_set.all(), key=lambda a: a.pk)
         if not answer.field_id
     ]

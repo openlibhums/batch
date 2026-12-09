@@ -743,10 +743,12 @@ def email_of(item):
 
 
 def journal_contacts(journal):
+    """The journal's contact page entries. Janeway 1.8 keeps each contact's
+    name and email on the entry itself (core.Contacts); there's no account."""
     from django.contrib.contenttypes.models import ContentType
     from core import models as core_models
 
-    return core_models.ContactPerson.objects.filter(
+    return core_models.Contacts.objects.filter(
         content_type=ContentType.objects.get_for_model(journal), object_id=journal.pk,
     )
 
@@ -762,43 +764,36 @@ def plan_contact(context, item):
         return
     item.key = email
     item.title = "{} ({})".format(name, role)
-    # A journal has one contact per account, so an email can only be listed
-    # once, whatever the role.
+    # An email can only be listed once, whatever the role: it's how a
+    # contact is found again.
     once_per_file(context, item, ("contact", email), email)
-    fits(context, item, "Role", core_models.ContactPerson, "role", role)
-    account = context.account(email)
-    first, _, last = name.rpartition(" ") if " " in name else ("", "", name)
-    if account is None:
-        fits(context, item, "Name", core_models.Account, "first_name", first)
-        fits(context, item, "Name", core_models.Account, "last_name", last)
+    fits(context, item, "Name", core_models.Contacts, "name", name)
+    fits(context, item, "Role", core_models.Contacts, "role", role)
     if item.problems:
         return
-    existing = None
-    if account is not None:
-        existing = journal_contacts(context.journal).filter(account=account).first()
+    existing = journal_contacts(context.journal).filter(email__iexact=email).first()
     if existing is None:
         item.is_new = True
         item.add_change("Contact", "", "{}, {}".format(name, role), group="Contact page")
-        if account is None and can_create_account(context, item, email):
-            item.add_change("Account", "", "New account for {}".format(email), group="Contact page")
-    elif existing.role != role:
-        item.add_change("Role", existing.role, role, group="Contact page")
+    else:
+        if existing.name != name:
+            item.add_change("Name", existing.name, name, group="Contact page")
+        if existing.role != role:
+            item.add_change("Role", existing.role, role, group="Contact page")
     if not item.changes or item.problems:
         return
 
     def op(ctx):
-        person = core_models.Account.objects.filter(email__iexact=email).first()
-        if person is None:
-            person = create_account(ctx, email, first_name=first, last_name=last)
         contacts = journal_contacts(ctx.journal)
-        contact = contacts.filter(account=person).first()
+        contact = contacts.filter(email__iexact=email).first()
         if contact is None:
             last_sequence = max([c.sequence for c in contacts] or [0])
-            core_models.ContactPerson.objects.create(
+            core_models.Contacts.objects.create(
                 content_type=ContentType.objects.get_for_model(ctx.journal), object_id=ctx.journal.pk,
-                account=person, role=role, sequence=last_sequence + 1,
+                name=name, email=email, role=role, sequence=last_sequence + 1,
             )
         else:
+            contact.name = name
             contact.role = role
             contact.save()
 
