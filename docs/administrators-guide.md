@@ -19,7 +19,13 @@ what happens when a job fails.
 
 ## Installing
 
-Requires Janeway 1.9 or later.
+Requires Janeway 1.8 (this is the `b-janeway-1.8` branch; for 1.9 and
+later, use `main`). Install the plugin's requirements too: Janeway 1.8
+doesn't include `openpyxl`.
+
+```sh
+pip install -r src/plugins/batch/requirements.txt
+```
 
 1. Put the plugin in `src/plugins/batch` (clone it there, or link to it).
 2. Install it and run its migrations:

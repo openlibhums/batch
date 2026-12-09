@@ -12,7 +12,21 @@ editors, contacts, past peer reviews, article images and JATS XML, and
 makes batch changes: one change, such as a new section or licence, to many
 articles at once.
 
-Requires Janeway 1.9 or later.
+Requires Janeway 1.8.
+
+This is the Janeway 1.8 branch (`b-janeway-1.8`). For Janeway 1.9 and
+later, use `main`. The two differ only where Janeway does:
+
+- **Contacts** are the journal's contact page entries, each with its own
+  name, email and role (Janeway 1.8 has no contact accounts). The contacts
+  import matches them by email and doesn't create accounts.
+- **Answers to deleted custom fields** are exported as "Deleted field",
+  since Janeway 1.8 doesn't keep the field's name.
+- The plugin brings its own htmx script tag and needs `openpyxl`, which
+  Janeway 1.8 doesn't include.
+
+Migration names are the same on both branches, so when you upgrade Janeway
+to 1.9, switch the plugin to `main` and run `migrate batch`.
 
 ## What it does
 
@@ -70,6 +84,7 @@ Requires Janeway 1.9 or later.
 Put the plugin in `src/plugins/batch`, then:
 
 ```sh
+pip install -r src/plugins/batch/requirements.txt
 cd src
 python manage.py install_plugins batch
 python manage.py migrate batch

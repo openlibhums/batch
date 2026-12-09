@@ -119,14 +119,15 @@ Adds people to the journal's contact page.
 
 | Column | Also accepted | |
 |---|---|---|
-| Name | | *Required.* Their full name. Used if they don't have an account yet: the last word becomes the last name, the rest the first name. |
-| Email address | email | *Required.* Finds their account, or names the new one. |
+| Name | | *Required.* Their full name, as shown on the contact page. |
+| Email address | email | *Required.* Finds the contact again on a later import. |
 | Role | | *Required.* Shown on the contact page, such as Managing editor. |
 
-Applying finds or creates the account and adds it to the end of the contact
-page with the role given. If the person is already a contact, their role is
-changed to the one in the file. A person can be one contact, so the same
-email twice in one file is a problem, whatever the roles.
+In Janeway 1.8 a contact holds its own name and email, so no account is
+created. Applying adds new contacts to the end of the contact page. If a
+contact with that email is already there, its name and role are changed to
+the ones in the file. The same email twice in one file is a problem,
+whatever the roles.
 
 ## Peer reviews
 
