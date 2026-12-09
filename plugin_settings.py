@@ -19,7 +19,7 @@ AUTHOR = "Open Library of Humanities"
 VERSION = "0.1"
 SHORT_NAME = "batch"
 MANAGER_URL = "batch_index"
-JANEWAY_VERSION = "1.9.0"
+JANEWAY_VERSION = "1.8.0"
 IS_WORKFLOW_PLUGIN = False
 
 # The cron runner picks up queued jobs every minute.

@@ -13,7 +13,7 @@ def copy_flag(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("journal", "0071_journal_issue_article_grouping_topic_topicordering"),
+        ("journal", "0067_issue_cached_display_title_es_and_more"),
         ("batch", "0004_chunkedupload_options"),
     ]
 

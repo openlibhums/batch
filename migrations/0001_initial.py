@@ -11,9 +11,9 @@ class Migration(migrations.Migration):
     initial = True
 
     dependencies = [
-        ('submission', '0094_remove_creditrecord_preprint_author'),
+        ('submission', '0088_auto_20250506_1214'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
-        ('journal', '0071_journal_issue_article_grouping_topic_topicordering'),
+        ('journal', '0067_issue_cached_display_title_es_and_more'),
     ]
 
     operations = [
